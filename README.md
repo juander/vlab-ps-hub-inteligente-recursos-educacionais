@@ -1,102 +1,32 @@
-# Hub Inteligente de Recursos Educacionais
+# vlab-ps-hub-inteligente-recursos-educacionais
 
-Projeto fullstack para cadastro de recursos educacionais com CRUD, paginação, filtros e assistente de descrição/tags via Google Gemini.
+Aplicação web para cadastrar recursos educacionais, com um assistente que sugere descrição e tags usando o Google Gemini. Feita como desafio de um processo seletivo.
 
-## Tecnologias
-- Backend: Laravel 11, PHP 8.3, PostgreSQL, HTTP Client, PHPUnit, Pint
-- Frontend: React, Vite, TypeScript, Axios, React Query, Tailwind
-- Infra: Docker Compose, GitHub Actions
+[English](README.en.md)
 
-## Como rodar com Docker
-1. Prepare os arquivos de ambiente:
-   ```bash
-   cp backend/.env.example backend/.env
-   cp frontend/.env.example frontend/.env
-   ```
-2. No `backend/.env`, defina:
-   - `GEMINI_API_KEY="SUA_CHAVE"`
-   - `GEMINI_MODEL="gemini-2.5-flash"` (opcional)
-3. (Opcional) Se quiser sobrescrever a URL da API no build do frontend Docker, exporte:
-   ```bash
-   export VITE_API_URL="http://localhost:8000/api/v1"
-   ```
-4. Suba os serviços:
-   ```bash
-   docker compose up -d --build
-   ```
-5. Acesse:
-   - Frontend: `http://localhost:5173`
-   - Backend: `http://localhost:8000`
+## Problema
 
-## Variáveis de ambiente
-### Backend (`backend/.env`)
-- `APP_ENV`, `APP_KEY`, `APP_URL`
-- `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
-- `CACHE_STORE`, `SESSION_DRIVER`
-- `GEMINI_API_KEY`, `GEMINI_MODEL`
-- `FRONTEND_URL`
+Manter um catálogo de materiais com busca por filtros e reduzir o trabalho de descrever cada um, sem que a falha da IA impeça o cadastro.
 
-### Frontend (`frontend/.env`)
-- `VITE_API_URL` (para rodar `npm run dev` localmente)
+## Como rodar
 
-### Frontend no Docker
-- O frontend Docker recebe `VITE_API_URL` via `build.args` no `docker-compose.yml`
-- Valor padrão: `http://localhost:8000/api/v1`
-- Para sobrescrever, use `export VITE_API_URL=...` antes de `docker compose up --build`
+Docker e uma chave da API do Gemini.
 
-## Endpoints
-- `GET /api/v1/resources`
-- `POST /api/v1/resources`
-- `PUT /api/v1/resources/{id}`
-- `DELETE /api/v1/resources/{id}`
-- `POST /api/v1/resources/smart-assist`
-- `GET /health`
-
-## Requisitos do processo seletivo (atendidos)
-### Frontend
-- Tratamento de falha da IA: quando `POST /api/v1/resources/smart-assist` falha, a interface exibe mensagem de erro amigável.
-- Tratamento de demora da IA: durante a geração, o botão fica em estado de carregamento (`Gerando...`) e erros de timeout/resposta lenta são exibidos ao usuário via feedback de erro.
-
-### Backend
-- Observabilidade com logs estruturados na integração com IA:
-  - Sucesso e erro são registrados com `title`, `tokens`, `latency_ms` e `status`.
-  - Exemplo esperado no desafio: `[INFO] AI Request: Title="Matemática Financeira", TokenUsage=150, Latency=1.2s`.
-  - Exemplo atual (estruturado): `{"message":"AI Request","context":{"title":"Matemática Financeira","tokens":150,"latency_ms":1200,"status":"success"}}`.
-- Health Check disponível em `GET /health`.
-
-## Exemplos de request
-### Health
 ```bash
-curl -i http://localhost:8000/health
+cp backend/.env.example backend/.env
 ```
 
-### Criar recurso
+Defina `GEMINI_API_KEY` em `backend/.env` (`GEMINI_MODEL` é opcional) e suba:
+
 ```bash
-curl -X POST http://localhost:8000/api/v1/resources \
-  -H "Content-Type: application/json" \
-  -d '{
-    "title": "Matemática Financeira",
-    "description": "Conceitos de juros simples e compostos.",
-    "type": "video",
-    "url": "https://example.com/video",
-    "tags": ["matematica", "financas"]
-  }'
+docker compose up -d --build
 ```
 
-### Smart Assist (campos obrigatórios: `title`, `type`, `url`)
-```bash
-curl -X POST http://localhost:8000/api/v1/resources/smart-assist \
-  -H "Content-Type: application/json" \
-  -d '{
-    "title": "Matemática Financeira",
-    "type": "video",
-    "url": "https://example.com/video"
-  }'
-```
+Interface em `http://localhost:5173`, API em `http://localhost:8000`. Para mudar a URL da API no frontend, exporte `VITE_API_URL` antes do build.
 
-## Testes
-### Backend (fora do container `app`)
-> O container `app` usa `composer install --no-dev`; por isso os comandos de teste não ficam disponíveis nele.
+API: `GET`, `POST`, `PUT` e `DELETE` em `/api/v1/resources`, `POST /api/v1/resources/smart-assist` e `GET /health`.
+
+Testes (fora do contêiner, que não instala as dependências de desenvolvimento):
 
 ```bash
 cd backend
@@ -106,26 +36,22 @@ php artisan key:generate
 php artisan test
 ```
 
-### Frontend
-```bash
-cd frontend
-npm ci
-npm run build
-```
+## Decisões técnicas
 
-## CI (GitHub Actions)
-Arquivo: `.github/workflows/ci.yml`
-- Backend: instala dependências, roda Pint e PHPUnit
-- Frontend: instala dependências e roda build
+- Chamada ao Gemini com limite de 10 segundos e uma nova tentativa.
+- Após três falhas, o assistente fica suspenso por 60 segundos.
+- A resposta da IA é validada antes de chegar à interface, que mostra o erro quando a geração falha.
+- Cada chamada é registrada em log estruturado e no banco, com tokens e latência.
+- GitHub Actions roda Pint, PHPUnit e o build do frontend.
 
-## Estrutura
-```text
-.
-├── backend/
-├── frontend/
-├── Dockerfile.backend
-├── Dockerfile.frontend
-├── docker-compose.yml
-├── .github/workflows/ci.yml
-└── README.md
-```
+## Limites conhecidos
+
+A API não tem autenticação e a configuração é para ambiente local.
+
+## Stack
+
+PHP 8.3, Laravel 11, PostgreSQL 16, PHPUnit, React, TypeScript, Vite, React Query, Tailwind CSS, Docker Compose.
+
+## Autoria
+
+Juan Henrique Aguiar Paes (2026).
